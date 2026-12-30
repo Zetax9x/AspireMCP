@@ -21,8 +21,11 @@ class Bridge {
     this.server = server;
     this.#touch();
   }
-  async connect(waitMs) {
-    if (this.connected) return true;
+  // idleMs: how long the link may stay unused before it closes and frees Aspire.
+  async connect(waitMs, idleMs = this.idleMs) {
+    this.idleMs = idleMs;
+    if (this.connected) { if (!this.pending) this.#touch(); return true; }
+    if (this.server) this.#touch();
     await this.listen();
     return new Promise((res) => {
       const done = (v) => { clearTimeout(t); this.waiters = this.waiters.filter((w) => w !== done); res(v); };

@@ -41,11 +41,13 @@ const CHECK = { max_per_pass: num("Warn if one pass removes more than this many 
 const RO = { readOnlyHint: true };
 const tools = {
   aspire_connect: {
-    description: "Open the link to Aspire and wait for the user to click Gadget > mcp_bridge in Aspire 12.5. Tell the user to click BEFORE calling this. Aspire's window is frozen while linked: call aspire_release as soon as you are done. The link also closes by itself after 5 idle minutes.",
-    props: { wait_seconds: num("How long to wait for the click (default 60, max 300). The link stays open for a later click.") },
+    description: "Open the link to Aspire and wait for the user to click Gadget > mcp_bridge in Aspire 12.5. Tell the user to click BEFORE calling this. Aspire's window is frozen while linked: call aspire_release as soon as you are done. The link also closes by itself after 5 idle minutes; if the user wants to click only once for a long job, give stay_minutes and tell them that Aspire stays frozen until then, or until they ask you to release it or close this session. Suggest saving the job first.",
+    props: { wait_seconds: num("How long to wait for the click (default 60, max 300). The link stays open for a later click."),
+      stay_minutes: num("Idle minutes before the link closes by itself (default 5, max 480). Only if the user asked for a long link") },
     run: async (a) => {
-      const ok = await bridge.connect(Math.min(Math.max(a.wait_seconds ?? 60, 1), 300) * 1000);
-      return { ...bridge.status(), hint: ok ? "Check job_info before changing anything." : "No click yet. Still listening; ask the user, then call again." };
+      const ok = await bridge.connect(Math.min(Math.max(a.wait_seconds ?? 60, 1), 300) * 1000,
+        Math.min(Math.max(a.stay_minutes ?? (bridge.connected ? bridge.idleMs / 60_000 : 5), 1), 480) * 60_000);
+      return { ...bridge.status(), closes_after_idle_minutes: bridge.idleMs / 60_000, hint: ok ? "Check job_info before changing anything." : "No click yet. Still listening; ask the user, then call again." };
     },
   },
   aspire_status: { description: "Whether Aspire is linked right now.", ro: true, run: () => bridge.status() },
@@ -173,7 +175,7 @@ async function call({ name, arguments: args = {} }) {
   } catch (e) { return reply(e.code === "EADDRINUSE" ? "Another Claude session is already linked to Aspire; release it there first." : String(e.message || e), true); }
 }
 const methods = {
-  initialize: (p) => ({ protocolVersion: p?.protocolVersion || "2025-06-18", capabilities: { tools: {} }, serverInfo: { name: "aspire", version: "0.4.0" } }),
+  initialize: (p) => ({ protocolVersion: p?.protocolVersion || "2025-06-18", capabilities: { tools: {} }, serverInfo: { name: "aspire", version: "0.5.0" } }),
   ping: () => ({}),
   "tools/list": () => ({ tools: Object.entries(tools).map(([name, t]) => ({
     name, description: t.description, inputSchema: { type: "object", properties: t.props || {}, required: t.need || [] },

@@ -19,7 +19,7 @@ This is a fork of [NicoMancinelli/AspireMCP](https://github.com/NicoMancinelli/A
 | Machine files | | Saved with any of Aspire's post processors, then checked for risky moves |
 | Cutting tools | Reads the database | Also edits feeds and speeds, renames and groups tools |
 | Safety | | Preview first, dated backup, refuses to write while Aspire is open |
-| Several AI sessions open | The port is busy all the time | The port is open only while linked, and closes after 5 idle minutes |
+| Several AI sessions open | The port is busy all the time | The port is open only while linked, and closes after 5 idle minutes unless you ask for longer |
 | If a command hangs | Aspire can stay frozen | On timeout the link closes and Aspire is released |
 
 ## How it works
@@ -74,6 +74,8 @@ Claude Desktop and other clients:
 2. Ask the assistant: *"Connect to Aspire and tell me about the open job."*
 3. When it is waiting, click **Gadgets > mcp_bridge** in Aspire.
 4. Ask it to release Aspire when you are done.
+
+**One click for a long job:** say *"stay connected for 2 hours"*. The assistant then works without further clicks, for up to 8 hours of waiting between commands. Aspire stays frozen all that time, so save first. To get it back, ask the assistant to release Aspire, or close its session.
 
 If the gadget says it cannot connect, nothing was listening yet: ask the assistant to connect first, then click again.
 
@@ -179,7 +181,7 @@ cd node
 npm test
 ```
 
-The 22 tests cover the link, the MCP protocol, drawing and text, the tool database edits, the toolpath requests and the machine file check. They use a small invented database, so Aspire is not needed. Text and process checks run only on Windows.
+The 23 tests cover the link, the MCP protocol, drawing and text, the tool database edits, the toolpath requests and the machine file check. They use a small invented database, so Aspire is not needed. Text and process checks run only on Windows.
 
 - `node/`: the Node server. `bridge.js` is the link, `files.js` reads Aspire's files, `toolwrite.js` edits the tool database, `toolpaths.js` writes the Lua for toolpaths, `draw.js` and `text.ps1` make shapes and text, `checkfile.js` checks machine files.
 - `aspire_mcp/gadgets/mcp_bridge.lua`: the gadget, shared by both servers.

@@ -41,6 +41,14 @@ test("gadget vanishing mid-command, idle release, no click", async () => {
   assert.equal(b.status().listening, false);
   assert.equal(await b.connect(50), false); b.release();
 });
+test("a longer stay keeps the link, a later call can shorten it", async () => {
+  const b = new Bridge({ port: 0, idleMs: 100 }); await b.listen();
+  const end = closed(gadget(b.port, () => "x")); await b.connect(2000, 60_000);
+  await new Promise((r) => setTimeout(r, 300));
+  assert.equal((await b.run("x")).ok, true); assert.equal(b.connected, true);
+  await b.connect(50, 100); await end;
+  assert.equal(b.status().listening, false);
+});
 test("MCP over stdio", async () => {
   const p = spawn(process.execPath, [path.join(__dirname, "server.js")], { env: { ...process.env, ASPIRE_MCP_PORT: "8798" } });
   const wait = new Map(); let id = 0;
