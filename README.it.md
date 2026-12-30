@@ -12,6 +12,8 @@
 
 - **Aspire 12.5:** il gadget è corretto e usato per preparare un lavoro completo.
 - **Niente Python:** basta Node.js, senza pacchetti da installare. La versione Python originale resta inclusa.
+- **Percorsi pronti:** svuotamento, V-Carving e profilo con le tue frese, anche con ingresso in rampa, senza scrivere codice.
+- **Controllo del file macchina:** dopo il salvataggio cerca rapidi nel materiale, discese dritte e passate troppo profonde. Legge il G-code e i file Helios `.hel`.
 - **Utensili:** oltre a leggerli, può cambiare avanzamenti, giri e passate, rinominarli e dividerli in gruppi.
 - **Più sicurezza:** prima mostra un'anteprima, tiene una copia di riserva con la data e non scrive se Aspire è aperto.
 - **Aspire non resta bloccato:** se un comando non risponde, il collegamento si chiude. Si chiude da solo anche dopo 5 minuti di inattività.
@@ -49,18 +51,23 @@ Per Claude Desktop e altri programmi vedi il [readme inglese](README.md#install)
 
 Durante il collegamento la finestra di Aspire resta bloccata: è normale. Se il gadget dice che non riesce a collegarsi, fai prima partire il collegamento dall'assistente e poi clicca di nuovo.
 
+Un esempio di richiesta: *"Svuota il livello Fondo a 4 mm con la mia fresa da 11. Non taglia al centro, quindi entra con una rampa da 60 mm. Salva il file per la mia macchina e controllalo."*
+
+I percorsi pronti funzionano con frese sferiche, cilindriche, con raggio e punte a V. Le punte da incisione e le frese sagomate per ora restano fuori.
+
 ## Sicurezza
 
 - **Controlla sempre i percorsi prima di tagliare**, nell'anteprima 3D e nel file per la macchina. L'AI può sbagliare profondità, avanzamenti e ingressi nel materiale.
+- Il controllo del file segue solo il centro della fresa: non conosce i morsetti, la macchina o la forma dell'utensile. Un risultato pulito non sostituisce la tua verifica.
 - Salva il lavoro prima di collegarti: l'assistente può modificare il lavoro aperto.
 - Il collegamento funziona solo dentro il tuo PC, ma non ha una password: finché è aperto, un altro programma del PC potrebbe usarlo.
 - Per annullare una modifica agli utensili, chiudi Aspire e rimetti la copia di riserva al posto di `tools.vtdb`.
 
 ## Che cosa è stato provato
 
-Su Windows 11 con Aspire 12.5.0.4 e Node.js 26: collegamento, lettura del lavoro, importazione DXF, disegno, percorsi di profilo, svuotamento e V-Carving, salvataggio con il post processor, modifica e gruppi degli utensili.
+Su Windows 11 con Aspire 12.5.0.4 e Node.js 26: collegamento, lettura del lavoro, importazione DXF, disegno, percorsi di profilo, svuotamento e V-Carving con rampa in un lavoro in millimetri, salvataggio in G-code e in formato Helios, controllo dei file, modifica e gruppi degli utensili.
 
-Non sono stati provati il server Python con il gadget corretto, le altre versioni di Aspire e VCarve.
+Non sono stati provati i percorsi in un lavoro in pollici, il server Python con il gadget corretto, le altre versioni di Aspire e VCarve.
 
 L'elenco completo dei comandi, le impostazioni e le note tecniche sono nel [readme inglese](README.md).
 

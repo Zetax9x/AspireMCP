@@ -14,6 +14,8 @@ This is a fork of [NicoMancinelli/AspireMCP](https://github.com/NicoMancinelli/A
 |---|---|---|
 | Live link on Aspire 12.5 | Not tested, and `loadstring` is missing in Lua 5.2 | Works: gadget fixed and used to build a complete job |
 | Runtime | Python with `uv` | Node.js, no packages to install (Python version still included) |
+| Toolpaths | Only by writing Lua | Ready commands for pocket, V-carve and profile, with ramp entry |
+| Machine files | | Saved with any of Aspire's post processors, then checked for risky moves |
 | Cutting tools | Reads the database | Also edits feeds and speeds, renames and groups tools |
 | Safety | | Preview first, dated backup, refuses to write while Aspire is open |
 | Several AI sessions open | The port is busy all the time | The port is open only while linked, and closes after 5 idle minutes |
@@ -80,16 +82,37 @@ If the gadget says it cannot connect, nothing was listening yet: ask the assista
 |---|---|:-:|
 | `aspire_connect`, `aspire_status`, `aspire_release` | Open, check and close the link | |
 | `job_info` | Name, size, layers and object counts of the open job | ✓ |
-| `run_lua` | Runs Lua inside Aspire: drawing, toolpaths, saving | ✓ |
+| `run_lua` | Runs any other Lua inside Aspire, such as drawing | ✓ |
 | `import_vectors` | Imports a DXF or DWG, only if the open job is the expected one | ✓ |
+| `create_toolpath` | Pocket, V-carve or profile toolpath with a tool from your database | ✓ |
+| `list_toolpaths`, `delete_toolpath` | Lists toolpaths with depth and time, deletes one | ✓ |
+| `save_toolpath` | Saves a machine file with the post processor you choose, then checks it | ✓ |
+| `check_machine_file` | Checks a G-code or Helios `.hel` file for risky moves | |
 | `list_tools` | Lists cutting tools with feeds and speeds | |
 | `edit_tool` | Changes feed, plunge, spindle speed, stepdown or stepover | |
 | `rename_tools`, `organize_tools` | Renames tools and arranges them in groups | |
-| `list_postprocessors`, `read_postprocessor` | Finds and reads post processors | |
+| `list_postprocessors`, `read_postprocessor` | Finds and reads post processors | Only for Aspire's full list |
 | `list_clipart` | Finds clipart files | |
 | `search_lua_api` | Searches Aspire's Lua class and method names | |
 
-Drawing and toolpaths go through `run_lua`: the assistant writes the Lua code for what you ask.
+Drawing goes through `run_lua`: the assistant writes the Lua code for what you ask.
+
+### Toolpaths
+
+Example: *"Pocket the layer Background 4 mm deep with my 11 mm cutter. It cannot plunge, so use a 60 mm ramp. Save it for my machine and check it."*
+
+`create_toolpath` works with ball nose, end mill, radiused end mill and V-bit tools. Engraving and form tools are left out on purpose, because their angles are not verified yet. If Aspire does not know an option, the command stops instead of ignoring it.
+
+### The machine file check
+
+`check_machine_file` follows the tool's centre line and reports:
+
+- rapid moves through material that has not been cut yet
+- straight plunges into material, for cutters that cannot cut at their centre
+- how much new material each pass removes, compared with a limit you give
+- the steepest ramp
+
+It reads G-code in mm or inches, absolute or relative, with arcs. Drilling cycles, subprograms, variables and rotary axes are listed as not checked. **It does not know your clamps, your machine or the shape of the cutter**, so a clean result does not replace the 3D preview. If your Z zero is on the machine bed, give `surface_z`.
 
 ## Safety
 
@@ -106,10 +129,13 @@ Tested on Windows 11 with Aspire 12.5.0.4 and Node.js 26:
 |---|---|
 | Gadget loads LuaSocket and connects | ✅ Lua 5.2, LuaSocket 3.0-rc1 |
 | Job info, DXF import, drawing vectors and layers | ✅ |
-| Profile, pocket and V-carve toolpaths from Lua | ✅ |
-| Saving a machine file with a chosen post processor | ✅ |
+| Creating, replacing, listing and deleting pocket, V-carve and profile toolpaths | ✅ in a job in mm |
+| Ramp entry | ✅ present in the saved files |
+| Saving machine files | ✅ G-code in mm and inches, and Helios |
+| File check | ✅ same result for the same toolpath saved as G-code and as Helios |
 | Editing, renaming and grouping tools | ✅ checked again inside Aspire |
 | Releasing Aspire after use, timeout or lost link | ✅ release in Aspire, the rest in automatic tests |
+| Toolpaths in a job in inches | ❔ not tested |
 | Python server with the fixed gadget | ❔ not tested |
 | Aspire versions other than 12.5, VCarve | ❔ not tested |
 
@@ -117,6 +143,8 @@ Tested on Windows 11 with Aspire 12.5.0.4 and Node.js 26:
 
 - Setting a property that does not exist gives **no error**, it is silently ignored. A radiused end mill needs `Tip_Radius`; with `TipRadius` the toolpath is simply not created.
 - `loadstring` does not exist, use `load`.
+- Reading a missing constant, such as `RampingData.RAMP_SMOOTH`, stops with an error. The ramp types are `RAMP_LINEAR`, `RAMP_ZIG_ZAG` and `RAMP_SPIRAL`.
+- `ToolpathSaver:GetPostWithFilename` finds only some files; `GetPostWithName` takes the names Aspire shows in its own list.
 - Pocket ramps (`DoRamping`, `RampDistance`) worked for the clearing tool, but in our test the second, smaller tool still plunged straight down. Check the saved file if your cutter cannot plunge.
 - `search_lua_api` uses a list recovered from Aspire 8.5. Treat it as a hint.
 
@@ -137,9 +165,9 @@ cd node
 npm test
 ```
 
-The 10 tests cover the link, the MCP protocol and the tool database edits. They use a small invented database, so Aspire is not needed.
+The 17 tests cover the link, the MCP protocol, the tool database edits, the toolpath requests and the machine file check. They use a small invented database, so Aspire is not needed.
 
-- `node/`: the Node server. `bridge.js` is the link, `files.js` reads Aspire's files, `toolwrite.js` edits the tool database.
+- `node/`: the Node server. `bridge.js` is the link, `files.js` reads Aspire's files, `toolwrite.js` edits the tool database, `toolpaths.js` writes the Lua for toolpaths, `checkfile.js` checks machine files.
 - `aspire_mcp/gadgets/mcp_bridge.lua`: the gadget, shared by both servers.
 - `aspire_mcp/`: the original Python server, unchanged. See [INSTALL_FOR_AI.md](INSTALL_FOR_AI.md) to install it.
 

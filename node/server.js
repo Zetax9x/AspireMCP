@@ -4,11 +4,10 @@ const readline = require("node:readline");
 const { Bridge } = require("./bridge.js");
 const files = require("./files.js");
 const { editTool, renameTools, organizeTools, FIELDS } = require("./toolwrite.js");
+const { luaStr, ...paths } = require("./toolpaths.js");
+const { checkFile } = require("./checkfile.js");
 
 const bridge = new Bridge({ port: Number(process.env.ASPIRE_MCP_PORT || 8765) });
-// Quotes a JS string as a Lua literal; Lua 5.2 has no \u escapes, so write bytes as \ddd.
-const luaStr = (s) => '"' + [...Buffer.from(String(s), "utf8")].map((b) =>
-  b >= 32 && b < 127 && b !== 34 && b !== 92 ? String.fromCharCode(b) : "\\" + String(b).padStart(3, "0")).join("") + '"';
 
 const JOB_INFO = `local job = VectricJob()
 if not job.Exists then return "no job open" end
@@ -35,6 +34,9 @@ return tostring(r)`;
 
 const str = (description) => ({ type: "string", description });
 const num = (description) => ({ type: "number", description });
+const JOB = str("Expected Name from job_info; empty string for a never-saved job");
+const CHECK = { max_per_pass: num("Warn if one pass removes more than this many mm"), surface_z: num("Z of the material's top in the file, in mm; default 0. Set it if Z zero is on the machine bed"),
+  allow_plunge: { type: "boolean", description: "True only if the cutter can plunge straight down" } };
 const RO = { readOnlyHint: true };
 const tools = {
   aspire_connect: {
@@ -61,6 +63,47 @@ const tools = {
     props: { path: str("Full Windows path"), job_name: str("Expected Name from job_info; empty string for a never-saved job") }, need: ["path", "job_name"],
     run: (a) => bridge.run(importCode(a.path, a.job_name)),
   },
+  list_toolpaths: {
+    description: "Toolpaths of the open job: tool, lowest Z, lengths and estimated time. Lengths are in job units.", ro: true,
+    props: { job_name: JOB }, need: ["job_name"], run: async (a) => paths.parse(await bridge.run(paths.listCode(a.job_name))),
+  },
+  create_toolpath: {
+    description: "Create a pocket, V-carve or profile toolpath in the open job from closed or open vectors, using a tool from Aspire's database. Lengths are in job units, stepdown and stepover in the tool's units. Ask the user which tool and depth to use. If the cutter cannot plunge at its centre, give ramp. Then save the file and check it: Aspire can leave out a ramp without saying so.",
+    props: { job_name: JOB, kind: { type: "string", enum: ["pocket", "vcarve", "profile"] }, name: str("Toolpath name"),
+      layers: { type: "array", items: { type: "string" }, description: "Layers whose vectors to use; leave out to use what the user selected" },
+      tool_id: str("tool_id from list_tools"), machine: str("Needed only if the tool has several settings"), material: str("Needed only if the tool has several settings"),
+      depth: num("Cut depth. For vcarve: flat bottom depth, leave out for full depth"), start_depth: num("Default 0"),
+      side: { type: "string", enum: ["outside", "inside", "on"], description: "Profile only" }, ramp: num("Ramp length for entering the material"),
+      stepdown: num("Default: the tool's"), stepover: num("Default: the tool's"), feed_rate: num("Default: the tool's, in its units"), plunge_rate: num("Default: the tool's"), spindle_speed: num("Default: the tool's"),
+      direction: { type: "string", enum: ["climb", "conventional"], description: "Default climb" }, raster: { type: "boolean", description: "Pocket in parallel lines instead of offsets" },
+      safe_z: num("Height above the material for rapid moves, default 5 mm"), replace: { type: "boolean", description: "Replace the toolpath with this name; the old one is lost, so the user must agree" } },
+    need: ["job_name", "kind", "name", "tool_id"],
+    run: async (a) => {
+      const tool = files.listTools().find((t) => t.tool_id === a.tool_id);
+      if (!tool) throw new Error("tool not found: " + a.tool_id);
+      return paths.parse(await bridge.run(paths.createCode(tool, a), 300_000));
+    },
+  },
+  delete_toolpath: {
+    description: "Delete one toolpath from the open job, only after the user agreed. Returns those left.",
+    props: { job_name: JOB, name: str("Exact name from list_toolpaths") }, need: ["job_name", "name"], run: async (a) => paths.parse(await bridge.run(paths.deleteCode(a))),
+  },
+  save_toolpath: {
+    description: "Save one toolpath as a machine file with a chosen post processor, then check the file as check_machine_file does. Show the warnings to the user.",
+    props: { job_name: JOB, name: str("Exact name from list_toolpaths"), post: str("File name or in_aspire name from list_postprocessors"), path: str("Full Windows path of the new file"),
+      overwrite: { type: "boolean", description: "Default false" }, ...CHECK }, need: ["job_name", "name", "post", "path"],
+    run: async (a) => {
+      paths.checkSavePath(a.path, a.overwrite === true);
+      const [toolpath] = paths.parse(await bridge.run(paths.saveCode({ ...a, file: a.path }), 300_000));
+      let check;
+      try { check = checkFile(a.path, a); } catch (e) { check = { passed: false, warnings: ["the file was saved but could not be checked: " + e.message] }; }
+      return { saved: a.path, toolpath, check };
+    },
+  },
+  check_machine_file: {
+    description: "Check a G-code or Helios .hel file, without Aspire: rapid moves through material, straight plunges, depth of each pass, ramp angle. Tell the user what was and was not checked.", ro: true,
+    props: { path: str("Full Windows path"), ...CHECK }, need: ["path"], run: (a) => checkFile(a.path, a),
+  },
   list_tools: {
     description: "Cutting tools in Aspire's tool database, with feeds per machine and material. Unit and type codes are raw database values.", ro: true,
     props: { query: str("Optional text filter, e.g. a group, machine or material name") }, run: (a) => files.listTools(a.query),
@@ -82,7 +125,17 @@ const tools = {
     props: { group: str("Top-level group name"), layout: { type: "array", items: { type: "object", properties: { name: str("Subgroup name"), tools: { type: "array", items: { type: "object", properties: { tool_id: str("tool_id"), name: str("Tool name") }, required: ["tool_id", "name"] } } }, required: ["name", "tools"] } }, apply: { type: "boolean", description: "Default false: preview only" } }, need: ["group"],
     run: (a) => organizeTools({ file: files.TOOL_DB, group: a.group, layout: a.layout, apply: a.apply === true }),
   },
-  list_postprocessors: { description: "Installed post processors (My_PostP holds the user's own).", ro: true, run: files.listPosts },
+  list_postprocessors: {
+    description: "Installed post processor files (My_PostP holds the user's own). While Aspire is linked, in_aspire lists the names it offers, which also work in save_toolpath.", ro: true,
+    props: { query: str("Optional filter, e.g. a machine name") },
+    run: async ({ query = "" }) => {
+      const q = query.toLowerCase(), hit = (n) => n.toLowerCase().includes(q), out = { files: files.listPosts().filter((p) => hit(p.name)) };
+      if (!bridge.connected) return out;
+      const r = await bridge.run(paths.postsCode);
+      if (!r.ok) throw new Error(r.output);
+      return { ...out, in_aspire: r.output.split("\n").filter(hit) };
+    },
+  },
   read_postprocessor: { description: "Text of one post processor file.", ro: true, props: { name: str("File name") }, need: ["name"], run: (a) => files.readPost(a.name) },
   list_clipart: { description: "Clipart files matching a text.", ro: true, props: { query: str("Optional filter"), limit: num("Default 100") }, run: (a) => files.listClipart(a.query, a.limit) },
   search_lua_api: { description: "Search Aspire's Lua class and method names. Heuristic list recovered from Aspire 8.5; it can be wrong or incomplete.", ro: true, props: { query: str("Text") }, need: ["query"], run: (a) => files.searchApi(a.query) },
@@ -100,7 +153,7 @@ async function call({ name, arguments: args = {} }) {
   } catch (e) { return reply(e.code === "EADDRINUSE" ? "Another Claude session is already linked to Aspire; release it there first." : String(e.message || e), true); }
 }
 const methods = {
-  initialize: (p) => ({ protocolVersion: p?.protocolVersion || "2025-06-18", capabilities: { tools: {} }, serverInfo: { name: "aspire", version: "0.2.0" } }),
+  initialize: (p) => ({ protocolVersion: p?.protocolVersion || "2025-06-18", capabilities: { tools: {} }, serverInfo: { name: "aspire", version: "0.3.0" } }),
   ping: () => ({}),
   "tools/list": () => ({ tools: Object.entries(tools).map(([name, t]) => ({
     name, description: t.description, inputSchema: { type: "object", properties: t.props || {}, required: t.need || [] },
