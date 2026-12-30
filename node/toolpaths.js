@@ -68,12 +68,12 @@ saver:AddToolpath(found[1])
 if not saver:SaveToolpaths(post, ${luaStr(file)}, false) then error("Aspire could not save the file", 0) end
 return describe(found[1])`;
 
-// Ball nose, end mill, radiused end mill, V-bit. Engraving tools are left out: whether the database stores
-// their side angle or their full angle is not verified, and a wrong guess doubles or halves the depth.
-const TYPES = [0, 1, 2, 3];
+// Ball nose, end mill, radiused end mill, V-bit, engraving, tapered ball nose. The database and VBit_Angle both
+// hold the full angle, while Aspire's window shows the side angle, half of it, for the last two.
+const TYPES = [0, 1, 2, 3, 4, 5];
 // Picks the cutting values of a database tool and converts them to the tool's own units.
 function toolValues(tool, { machine, material, stepdown, stepover, feed_rate, plunge_rate, spindle_speed }) {
-  if (!TYPES.includes(tool.tool_type)) throw new Error("only ball nose, end mill, radiused end mill and V-bit tools are supported; create this toolpath in Aspire");
+  if (!TYPES.includes(tool.tool_type)) throw new Error("drills, form tools and special tools are not supported here; create this toolpath in Aspire");
   const ready = tool.cutting_data.filter((c) => c.feed_rate && c.stepdown &&
     (machine === undefined || c.machine === machine) && (material === undefined || c.material === material));
   if (ready.length !== 1) throw new Error((ready.length ? "several cutting settings match" : "no cutting settings match") + "; give machine and material from: " +
@@ -83,7 +83,7 @@ function toolValues(tool, { machine, material, stepdown, stepover, feed_rate, pl
     spindle_speed: spindle_speed ?? c.spindle_speed ?? 0, rate_units: c.rate_units, number: c.tool_number || 1 };
   for (const n of ["stepdown", "stepover", "feed_rate", "plunge_rate"]) if (!(v[n] > 0)) throw new Error(n + " must be above 0");
   if (v.stepover > tool.diameter) throw new Error("stepover is wider than the tool");
-  const name = /[{}]/.test(tool.name_format) ? `${["Ball nose", "End mill", "Radiused end mill", "V-bit"][tool.tool_type]} ${tool.included_angle ? tool.included_angle + " deg " : ""}${tool.diameter}${tool.units ? "in" : "mm"}` : tool.name_format;
+  const name = /[{}]/.test(tool.name_format) ? `${["Ball nose", "End mill", "Radiused end mill", "V-bit", "Engraving", "Tapered ball nose"][tool.tool_type]} ${tool.included_angle ? tool.included_angle + " deg " : ""}${tool.diameter}${tool.units ? "in" : "mm"}` : tool.name_format;
   return { ...v, name };
 }
 const lua = (o) => "{ " + Object.entries(o).filter(([, v]) => v !== undefined && v !== null).map(([k, v]) => `${k} = ${v}`).join(", ") + " }";
@@ -97,7 +97,7 @@ function createCode(tool, a) {
   pos("depth", kind !== "vcarve"); pos("ramp"); pos("safe_z");
   if (a.start_depth !== undefined && !(a.start_depth >= 0)) bad("start_depth must be 0 or more");
   if (a.layers !== undefined && (!Array.isArray(a.layers) || !a.layers.length)) bad("layers must list at least one layer, or be left out to use the current selection");
-  if (kind === "vcarve" && tool.tool_type !== 3) bad("V-carving needs a V-bit");
+  if (kind === "vcarve" && ![3, 4, 5].includes(tool.tool_type)) bad("V-carving needs a V-bit, engraving or tapered ball nose tool");
   if (kind === "vcarve" && a.ramp && !a.depth) bad("ramp in a V-carve works only on a flat bottom: give depth too");
   const side = a.side ?? (kind === "profile" ? bad("a profile needs side: outside, inside or on") : undefined);
   if (kind === "profile" && !["outside", "inside", "on"].includes(side)) bad("side must be outside, inside or on");
@@ -119,7 +119,7 @@ if picked == 0 then error("these layers are empty", 0) end` : `if job.Selection.
 local mm = job.InMM and 1 or 1 / 25.4
 local tool = set(Tool(${luaStr(v.name)}, ${tool.tool_type}), { InMM = ${tool.units === 0}, ToolDia = ${tool.diameter} })
 set(tool, ${lua({ Stepdown: v.stepdown, Stepover: v.stepover, ClearStepover: v.stepover, RateUnits: v.rate_units, FeedRate: v.feed_rate, PlungeRate: v.plunge_rate,
-    SpindleSpeed: v.spindle_speed, ToolNumber: v.number, VBit_Angle: tool.included_angle, Tip_Radius: tool.tip_radius || undefined })})
+    SpindleSpeed: v.spindle_speed, ToolNumber: v.number, VBit_Angle: tool.included_angle, Tip_Radius: tool.tip_radius || undefined, Flat_Diameter: tool.flat_diameter || undefined })})
 local place = ToolpathPosData()
 place:SetHomePosition(0, 0, ${a.safe_z ? a.safe_z * 2 : "10 * mm"})
 set(place, { SafeZGap = ${a.safe_z ?? "5 * mm"} })
@@ -149,4 +149,4 @@ function checkSavePath(file, overwrite) {
   if (!fs.existsSync(path.dirname(file))) throw new Error("this folder does not exist: " + path.dirname(file));
   if (fs.existsSync(file) && !overwrite) throw new Error("the file exists; use another name, or overwrite=true if the user agreed");
 }
-module.exports = { luaStr, postsCode, listCode, createCode, deleteCode, saveCode, parse, checkSavePath };
+module.exports = { PRELUDE, luaStr, postsCode, listCode, createCode, deleteCode, saveCode, parse, checkSavePath };

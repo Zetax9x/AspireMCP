@@ -12,6 +12,7 @@
 
 - **Aspire 12.5:** il gadget è corretto e usato per preparare un lavoro completo.
 - **Niente Python:** basta Node.js, senza pacchetti da installare. La versione Python originale resta inclusa.
+- **Disegno pronto:** rettangoli anche con angoli tondi, cerchi, ovali, forme libere e scritte con qualsiasi carattere di Windows.
 - **Percorsi pronti:** svuotamento, V-Carving e profilo con le tue frese, anche con ingresso in rampa, senza scrivere codice.
 - **Controllo del file macchina:** dopo il salvataggio cerca rapidi nel materiale, discese dritte e passate troppo profonde. Legge il G-code e i file Helios `.hel`.
 - **Utensili:** oltre a leggerli, può cambiare avanzamenti, giri e passate, rinominarli e dividerli in gruppi.
@@ -53,7 +54,9 @@ Durante il collegamento la finestra di Aspire resta bloccata: è normale. Se il 
 
 Un esempio di richiesta: *"Svuota il livello Fondo a 4 mm con la mia fresa da 11. Non taglia al centro, quindi entra con una rampa da 60 mm. Salva il file per la mia macchina e controllalo."*
 
-I percorsi pronti funzionano con frese sferiche, cilindriche, con raggio e punte a V. Le punte da incisione e le frese sagomate per ora restano fuori.
+Per disegnare: *"Sul livello Scritte scrivi Maria Rossi in Edwardian Script, alto 24 mm, centrato a 200, 95."* Le misure partono dall'angolo in basso a sinistra del materiale.
+
+I percorsi pronti funzionano con frese sferiche, cilindriche, con raggio, punte a V, da incisione e sferiche coniche. Restano fuori punte per forare, frese sagomate e utensili speciali.
 
 ## Sicurezza
 
@@ -65,9 +68,9 @@ I percorsi pronti funzionano con frese sferiche, cilindriche, con raggio e punte
 
 ## Che cosa è stato provato
 
-Su Windows 11 con Aspire 12.5.0.4 e Node.js 26: collegamento, lettura del lavoro, importazione DXF, disegno, percorsi di profilo, svuotamento e V-Carving con rampa in un lavoro in millimetri, salvataggio in G-code e in formato Helios, controllo dei file, modifica e gruppi degli utensili.
+Su Windows 11 con Aspire 12.5.0.4 e Node.js 26: collegamento, lettura del lavoro, importazione DXF, disegno di forme e scritte, percorsi di profilo, svuotamento e V-Carving con rampa in un lavoro in millimetri, salvataggio in G-code e in formato Helios, controllo dei file, modifica e gruppi degli utensili.
 
-Non sono stati provati i percorsi in un lavoro in pollici, il server Python con il gadget corretto, le altre versioni di Aspire e VCarve.
+Non sono stati provati i lavori in pollici o con l'origine in un altro punto, il server Python con il gadget corretto, le altre versioni di Aspire e VCarve.
 
 L'elenco completo dei comandi, le impostazioni e le note tecniche sono nel [readme inglese](README.md).
 

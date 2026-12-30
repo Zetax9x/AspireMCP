@@ -6,6 +6,7 @@ const files = require("./files.js");
 const { editTool, renameTools, organizeTools, FIELDS } = require("./toolwrite.js");
 const { luaStr, ...paths } = require("./toolpaths.js");
 const { checkFile } = require("./checkfile.js");
+const draw = require("./draw.js");
 
 const bridge = new Bridge({ port: Number(process.env.ASPIRE_MCP_PORT || 8765) });
 
@@ -63,6 +64,25 @@ const tools = {
     props: { path: str("Full Windows path"), job_name: str("Expected Name from job_info; empty string for a never-saved job") }, need: ["path", "job_name"],
     run: (a) => bridge.run(importCode(a.path, a.job_name)),
   },
+  draw: {
+    description: "Draw shapes and text as vectors on one layer of the open job; the layer is created if missing. Lengths are in job units, x to the right and y up from the bottom left corner of the material. Returns the real size and place of each shape: use it to check spacing. Existing toolpaths do not follow changed vectors: create them again with replace.",
+    props: { job_name: JOB, layer: str("Layer name"), replace: { type: "boolean", description: "Remove every vector already on this layer first; only if the user agreed" },
+      shapes: { type: "array", items: { type: "object", required: ["type"], properties: {
+        type: { type: "string", enum: ["rectangle", "ellipse", "polyline", "text"] },
+        x: num("rectangle: left side. ellipse: centre. text: the point align refers to"), y: num("rectangle: bottom side. ellipse: centre. text: baseline"),
+        width: num("rectangle and ellipse; an ellipse without height is a circle"), height: num("rectangle and ellipse: height. text: height of a capital H"),
+        radius: num("rectangle and polyline: rounds every corner. For an inside corner use at least the cutter's radius"),
+        points: { type: "array", items: { type: "array", items: { type: "number" } }, description: "polyline: [[x,y],...], without repeating the first point" }, closed: { type: "boolean", description: "polyline: default true" },
+        text: str("One line"), font: str("Exact name from list_fonts"), bold: { type: "boolean" }, italic: { type: "boolean" }, align: { type: "string", enum: ["left", "center", "right"] },
+        max_width: num("text: shrink it to fit this width"), thicken: num("text: total width added to the strokes, for thin fonts") } } } },
+    need: ["job_name", "layer"],
+    run: async (a) => {
+      const built = draw.build(a.shapes), r = await bridge.run(draw.drawCode(a, built));
+      if (!r.ok) throw new Error(r.output);
+      return draw.describe(r.output, built);
+    },
+  },
+  list_fonts: { description: "Fonts installed in Windows, for text in draw.", ro: true, props: { query: str("Optional filter") }, run: (a) => draw.listFonts(a.query) },
   list_toolpaths: {
     description: "Toolpaths of the open job: tool, lowest Z, lengths and estimated time. Lengths are in job units.", ro: true,
     props: { job_name: JOB }, need: ["job_name"], run: async (a) => paths.parse(await bridge.run(paths.listCode(a.job_name))),
@@ -153,7 +173,7 @@ async function call({ name, arguments: args = {} }) {
   } catch (e) { return reply(e.code === "EADDRINUSE" ? "Another Claude session is already linked to Aspire; release it there first." : String(e.message || e), true); }
 }
 const methods = {
-  initialize: (p) => ({ protocolVersion: p?.protocolVersion || "2025-06-18", capabilities: { tools: {} }, serverInfo: { name: "aspire", version: "0.3.0" } }),
+  initialize: (p) => ({ protocolVersion: p?.protocolVersion || "2025-06-18", capabilities: { tools: {} }, serverInfo: { name: "aspire", version: "0.4.0" } }),
   ping: () => ({}),
   "tools/list": () => ({ tools: Object.entries(tools).map(([name, t]) => ({
     name, description: t.description, inputSchema: { type: "object", properties: t.props || {}, required: t.need || [] },

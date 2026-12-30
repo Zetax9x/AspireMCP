@@ -14,6 +14,7 @@ This is a fork of [NicoMancinelli/AspireMCP](https://github.com/NicoMancinelli/A
 |---|---|---|
 | Live link on Aspire 12.5 | Not tested, and `loadstring` is missing in Lua 5.2 | Works: gadget fixed and used to build a complete job |
 | Runtime | Python with `uv` | Node.js, no packages to install (Python version still included) |
+| Drawing | Only by writing Lua, or DXF import | Ready shapes, and text with any Windows font |
 | Toolpaths | Only by writing Lua | Ready commands for pocket, V-carve and profile, with ramp entry |
 | Machine files | | Saved with any of Aspire's post processors, then checked for risky moves |
 | Cutting tools | Reads the database | Also edits feeds and speeds, renames and groups tools |
@@ -82,8 +83,10 @@ If the gadget says it cannot connect, nothing was listening yet: ask the assista
 |---|---|:-:|
 | `aspire_connect`, `aspire_status`, `aspire_release` | Open, check and close the link | |
 | `job_info` | Name, size, layers and object counts of the open job | ✓ |
-| `run_lua` | Runs any other Lua inside Aspire, such as drawing | ✓ |
+| `run_lua` | Runs any other Lua inside Aspire | ✓ |
 | `import_vectors` | Imports a DXF or DWG, only if the open job is the expected one | ✓ |
+| `draw` | Rectangles, circles, ovals, free shapes and text on a layer | ✓ |
+| `list_fonts` | Fonts installed in Windows | |
 | `create_toolpath` | Pocket, V-carve or profile toolpath with a tool from your database | ✓ |
 | `list_toolpaths`, `delete_toolpath` | Lists toolpaths with depth and time, deletes one | ✓ |
 | `save_toolpath` | Saves a machine file with the post processor you choose, then checks it | ✓ |
@@ -95,13 +98,21 @@ If the gadget says it cannot connect, nothing was listening yet: ask the assista
 | `list_clipart` | Finds clipart files | |
 | `search_lua_api` | Searches Aspire's Lua class and method names | |
 
-Drawing goes through `run_lua`: the assistant writes the Lua code for what you ask.
+### Drawing
+
+Example: *"On the layer Text, write Maria Rossi in Edwardian Script, 24 mm high, centred at 200, 95."*
+
+- Lengths are in job units, from the bottom left corner of the material.
+- Corners of rectangles and free shapes can be rounded, inside corners too, so the drawing can match the cutter.
+- Text height is the height of a capital H. Text can shrink to a maximum width, and thin fonts can be thickened.
+- Letters that touch are joined, so they do not get cut twice.
+- The answer gives the real size and place of each shape, and warns if something goes outside the material.
 
 ### Toolpaths
 
 Example: *"Pocket the layer Background 4 mm deep with my 11 mm cutter. It cannot plunge, so use a 60 mm ramp. Save it for my machine and check it."*
 
-`create_toolpath` works with ball nose, end mill, radiused end mill and V-bit tools. Engraving and form tools are left out on purpose, because their angles are not verified yet. If Aspire does not know an option, the command stops instead of ignoring it.
+`create_toolpath` works with ball nose, end mill, radiused end mill, V-bit, engraving and tapered ball nose tools. Drills, form tools and special tools are not supported. If Aspire does not know an option, the command stops instead of ignoring it.
 
 ### The machine file check
 
@@ -128,20 +139,23 @@ Tested on Windows 11 with Aspire 12.5.0.4 and Node.js 26:
 | | Result |
 |---|---|
 | Gadget loads LuaSocket and connects | ✅ Lua 5.2, LuaSocket 3.0-rc1 |
-| Job info, DXF import, drawing vectors and layers | ✅ |
+| Job info, DXF import | ✅ |
+| Shapes, text and layers with `draw` | ✅ with the origin at the bottom left corner |
+| Angle of V-bit, engraving and tapered ball nose tools | ✅ depth measured on a test groove |
 | Creating, replacing, listing and deleting pocket, V-carve and profile toolpaths | ✅ in a job in mm |
 | Ramp entry | ✅ present in the saved files |
 | Saving machine files | ✅ G-code in mm and inches, and Helios |
 | File check | ✅ same result for the same toolpath saved as G-code and as Helios |
 | Editing, renaming and grouping tools | ✅ checked again inside Aspire |
 | Releasing Aspire after use, timeout or lost link | ✅ release in Aspire, the rest in automatic tests |
-| Toolpaths in a job in inches | ❔ not tested |
+| Jobs in inches, or with the origin elsewhere | ❔ not tested |
 | Python server with the fixed gadget | ❔ not tested |
 | Aspire versions other than 12.5, VCarve | ❔ not tested |
 
 ### Notes for writing Lua on Aspire 12.5
 
 - Setting a property that does not exist gives **no error**, it is silently ignored. A radiused end mill needs `Tip_Radius`; with `TipRadius` the toolpath is simply not created.
+- `VBit_Angle` is the full angle for engraving and tapered ball nose tools too, while Aspire's tool window shows the side angle, which is half.
 - `loadstring` does not exist, use `load`.
 - Reading a missing constant, such as `RampingData.RAMP_SMOOTH`, stops with an error. The ramp types are `RAMP_LINEAR`, `RAMP_ZIG_ZAG` and `RAMP_SPIRAL`.
 - `ToolpathSaver:GetPostWithFilename` finds only some files; `GetPostWithName` takes the names Aspire shows in its own list.
@@ -165,9 +179,9 @@ cd node
 npm test
 ```
 
-The 17 tests cover the link, the MCP protocol, the tool database edits, the toolpath requests and the machine file check. They use a small invented database, so Aspire is not needed.
+The 22 tests cover the link, the MCP protocol, drawing and text, the tool database edits, the toolpath requests and the machine file check. They use a small invented database, so Aspire is not needed. Text and process checks run only on Windows.
 
-- `node/`: the Node server. `bridge.js` is the link, `files.js` reads Aspire's files, `toolwrite.js` edits the tool database, `toolpaths.js` writes the Lua for toolpaths, `checkfile.js` checks machine files.
+- `node/`: the Node server. `bridge.js` is the link, `files.js` reads Aspire's files, `toolwrite.js` edits the tool database, `toolpaths.js` writes the Lua for toolpaths, `draw.js` and `text.ps1` make shapes and text, `checkfile.js` checks machine files.
 - `aspire_mcp/gadgets/mcp_bridge.lua`: the gadget, shared by both servers.
 - `aspire_mcp/`: the original Python server, unchanged. See [INSTALL_FOR_AI.md](INSTALL_FOR_AI.md) to install it.
 

@@ -58,8 +58,10 @@ test("toolpath requests: values, units and refusals", () => {
   for (const bad of [{ material: undefined }, { material: "Nope" }, { kind: "drill" }, { kind: "pocket" }, { depth: -1 }, { depth: "1" }, { name: "a[b]" },
     { kind: "profile", depth: 1 }, { layers: [] }, { stepdown: 0 }, { stepover: 11 }, { ramp: 10 }])
     assert.throws(() => paths.createCode(tool, { ...base, ...bad }), Error, JSON.stringify(bad));
-  assert.throws(() => paths.createCode({ ...tool, tool_type: 6 }, { ...base, kind: "pocket", depth: 1 }), /are supported/);
+  assert.throws(() => paths.createCode({ ...tool, tool_type: 6 }, { ...base, kind: "pocket", depth: 1 }), /not supported/);
   assert.throws(() => paths.createCode({ ...tool, tool_type: 1 }, base), /V-bit/);
+  assert.match(paths.createCode({ ...tool, tool_type: 5, included_angle: 30, tip_radius: 1 }, base), /Tool\("V90", 5\).*[\s\S]*VBit_Angle = 30, Tip_Radius = 1/);
+  assert.match(paths.createCode({ ...tool, tool_type: 4, flat_diameter: 0.5 }, base), /Flat_Diameter = 0\.5/);
 });
 test("saving never overwrites by itself", () => {
   const f = path.join(dir, "b.nc"); fs.writeFileSync(f, "x");
