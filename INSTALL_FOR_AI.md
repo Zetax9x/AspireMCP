@@ -1,10 +1,37 @@
 # Install instructions for an AI assistant
 
+Two servers share the same gadget. On **Aspire 12.5 use part A**: it is tested and needs only Node.js.
+Part B is the original Python server, whose live link is untested with the fixed gadget.
+Tell the user each result. Do not change anything in Aspire's folders except the gadget file the user approves.
+
+# Part A: Node server (Aspire 12.5)
+
+1. Check `node --version`: 22.13 or later. If it is missing or older, ask the user before installing it.
+2. Clone `https://github.com/Zetax9x/AspireMCP` into a permanent folder (not a temporary one); `<repo>` below.
+3. With the user's approval, copy `<repo>\aspire_mcp\gadgets\mcp_bridge.lua` into
+   `C:\Users\Public\Documents\Vectric Files\Gadgets\Aspire V12.5\`. Ask the user to restart Aspire. Never close it yourself.
+4. Register the server. Claude Code: `claude mcp add aspire -s user -- node <repo>\node\server.js`.
+   Other clients: command `node`, argument the full path of `server.js`. Restart the client.
+5. Verify without Aspire: `list_postprocessors` and `list_tools` must not be empty. If they are, set `ASPIRE_DATA_DIR`
+   to the folder that contains `PostP` and `ToolDatabase`.
+6. Verify the link on an **empty test job**: tell the user to click Gadgets > mcp_bridge, call `aspire_connect`,
+   then `job_info`, then `run_lua` with `return "hello"`, then `aspire_release`. The gadget gives up after some seconds
+   if nothing is listening; the server keeps listening, so the user can simply click again.
+
+Rules while working: check `job_info` before changing anything, call `aspire_release` as soon as you are done because
+Aspire is frozen meanwhile, and never apply a tool database change the user has not seen in preview.
+
+# Part B: original Python server
+
+The original instructions follow. They download the original repository, whose gadget fails on Aspire 12.5: in step 3
+use the gadget from this fork instead.
+
+
 You are installing **Aspire MCP** (status: **in development**, unverified against real Aspire) on a Windows PC
 that has Vectric Aspire installed. Follow these steps, tell the user each result, and finish by producing
 the feedback report. Do not modify anything under Aspire's install folder except adding the gadget file the user approves.
 
-## 1. Preconditions
+### 1. Preconditions
 1. Confirm Windows and that Aspire is installed. Find the folders:
    - Install dir (contains `Aspire.exe`, `Fonts`, `Clipart`, `ProductInfo.ini`): usually `C:\Program Files\Aspire 8.5` (or newer version name).
    - Data dir (contains `PostP`, `ToolDatabase`, `Gadgets`): usually `C:\ProgramData\Vectric\Aspire\V8.5` or `...\Public\Documents\Vectric Files`.
@@ -16,7 +43,7 @@ the feedback report. Do not modify anything under Aspire's install folder except
    `https://github.com/NicoMancinelli/AspireMCP/archive/refs/heads/main.zip`.
    GUI clients (Claude Desktop) may not see `uvx` on PATH: use its full path (`where uvx`) as the command.
 
-## 2. Register the MCP server
+### 2. Register the MCP server
 Use the user's client. Command is always `uvx --from git+https://github.com/NicoMancinelli/AspireMCP aspire-mcp`.
 - Claude Code: `claude mcp add aspire -e ASPIRE_DATA_DIR="<data dir>" -e ASPIRE_INSTALL_DIR="<install dir>" -- uvx --from git+https://github.com/NicoMancinelli/AspireMCP aspire-mcp`
 - Claude Desktop / Cursor / others: add to the client's MCP JSON config:
@@ -24,7 +51,7 @@ Use the user's client. Command is always `uvx --from git+https://github.com/Nico
   (escape backslashes in JSON). Then ask the user to restart the client.
 Env vars are optional if the folders are in the usual place, but set them if you found them.
 
-## 3. Install the bridge gadget
+### 3. Install the bridge gadget
 Download `https://raw.githubusercontent.com/NicoMancinelli/AspireMCP/main/aspire_mcp/gadgets/mcp_bridge.lua`
 into the Gadgets dir. Ask the user to restart Aspire, open a job, and run "mcp_bridge" from the Gadgets menu.
 Note: while running it blocks Aspire's UI; that is expected. The MCP client must be running (it starts the server,
@@ -32,7 +59,7 @@ which listens on 127.0.0.1:8765 from startup; the gadget retries for ~10s). Port
 env `ASPIRE_MCP_PORT` (the gadget's port is `g_port` at the top of the .lua, edit both if you change it).
 `bridge_status` shows `error` if the port is taken (e.g. two clients open at once: close one).
 
-## 4. Verify (run these MCP tools in order and record results)
+### 4. Verify (run these MCP tools in order and record results)
 1. `product_info`  -> expect product_name "Aspire" and a version.
 2. `list_postprocessors`, `list_fonts`, `list_clipart` -> non-empty. If empty, the dirs are wrong; fix env vars.
 3. `search_lua_api` with "CreateProfilingToolpath" -> a ToolpathManager hit.
@@ -40,7 +67,7 @@ env `ASPIRE_MCP_PORT` (the gadget's port is `g_port` at the top of the .lua, edi
 5. `run_lua` with `return "hello"` -> output "hello".
 6. `get_job_info` and `import_vector_file` (a small DXF) -> these are **unverified**; report exactly what happens.
 
-## 5. Report back
+### 5. Report back
 Call the `feedback_report` tool (works even if the bridge is not connected) and give the user its full
 output, plus: exact error messages, which verify steps passed/failed, and what the Aspire gadget dialog showed
 (e.g. "cannot connect", or a Lua error about `socket`/`require`). Ask the user to paste it to the developer.
