@@ -17,7 +17,7 @@
 - **Controllo del file macchina:** dopo il salvataggio cerca rapidi nel materiale, discese dritte e passate troppo profonde. Legge il G-code e i file Helios `.hel`.
 - **Utensili:** oltre a leggerli, può cambiare avanzamenti, giri e passate, rinominarli e dividerli in gruppi.
 - **Più sicurezza:** prima mostra un'anteprima, tiene una copia di riserva con la data e non scrive se Aspire è aperto.
-- **Aspire non resta bloccato:** se un comando non risponde, il collegamento si chiude. Si chiude da solo anche dopo 5 minuti di inattività, o dopo il tempo che scegli.
+- **Aspire non resta bloccato:** se un comando non risponde, il collegamento si chiude. Si chiude da solo anche dopo 15 minuti di inattività.
 
 ## Installazione
 
@@ -48,9 +48,9 @@ Per Claude Desktop e altri programmi vedi il [readme inglese](README.md#install)
 1. Apri in Aspire un **lavoro di prova vuoto**, non uno vero.
 2. Scrivi all'assistente: *"Collegati ad Aspire e dimmi che lavoro è aperto."*
 3. Quando è in attesa, clicca **Gadget > mcp_bridge** in Aspire.
-4. Quando hai finito, digli di liberare Aspire.
+4. Quando ha finito, libera Aspire da solo.
 
-**Un clic solo per un lavoro lungo:** di' all'assistente *"resta collegato per 2 ore"*. Lavora senza altri clic, ma Aspire resta bloccato per tutto quel tempo: salva prima. Per riaverlo, chiedi di liberare Aspire o chiudi la sessione dell'assistente.
+**Un clic per ogni lavoro:** l'assistente ha l'istruzione di fare tutto con lo stesso collegamento e di liberare Aspire da solo quando ha finito. Se se ne dimentica, il collegamento si chiude dopo 15 minuti di inattività. Puoi anche chiedergli di liberare Aspire o chiudere la sua sessione. Salva il lavoro prima di iniziare.
 
 Durante il collegamento la finestra di Aspire resta bloccata: è normale. Se il gadget dice che non riesce a collegarsi, fai prima partire il collegamento dall'assistente e poi clicca di nuovo.
 
